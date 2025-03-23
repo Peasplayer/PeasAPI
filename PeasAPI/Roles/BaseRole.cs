@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using BepInEx.IL2CPP;
+using AmongUs.GameOptions;
+using BepInEx.Unity.IL2CPP;
 using PeasAPI.Managers;
 using PeasAPI.Options;
 using UnityEngine;
@@ -76,7 +77,7 @@ namespace PeasAPI.Roles
 
         public virtual Type[] GameModeWhitelist { get; } = Array.Empty<Type>();
 
-        public virtual float KillDistance { get; set; } = GameOptionsData.KillDistances[Mathf.Clamp(PlayerControl.GameOptions.KillDistance, 0, 2)];
+        public virtual float KillDistance { get; set; } = Mathf.Clamp(GameManager.Instance?.LogicOptions?.GetKillDistance() ?? 1.8f, 0, 2);
 
         /// <summary>
         /// If a member of the role should be able to kill that player / in general
@@ -116,13 +117,13 @@ namespace PeasAPI.Roles
             if (playerWithRole.Data.IsDead && PeasAPI.ShowRolesOfDead.Value)
                 return true;
             
-            switch (this.Visibility)
+            switch (Visibility)
             {
                 case Visibility.Role: return perspective.IsRole(this);
                 case Visibility.Impostor: return perspective.Data.Role.IsImpostor;
                 case Visibility.Crewmate: return true;
                 case Visibility.NoOne: return false;
-                case Visibility.Custom: return this.IsRoleVisible(playerWithRole, perspective);
+                case Visibility.Custom: return IsRoleVisible(playerWithRole, perspective);
                 default: throw new NotImplementedException("Unknown Visibility");
             }
         }
@@ -130,7 +131,7 @@ namespace PeasAPI.Roles
         /// <summary>
         /// This method calculates the nearest player to kill for a member of this role
         /// </summary>
-        public virtual PlayerControl FindClosestTarget(PlayerControl from, bool protecting)
+        public virtual PlayerControl FindClosestTarget(PlayerControl from)
         {
             PlayerControl result = null;
             float num = KillDistance;
@@ -141,7 +142,7 @@ namespace PeasAPI.Roles
             Vector2 truePosition = from.GetTruePosition();
             foreach (var playerInfo in GameData.Instance.AllPlayers)
             {
-                if (!playerInfo.Disconnected && playerInfo.PlayerId != from.PlayerId && !playerInfo.IsDead && (from.GetRole().CanKill(playerInfo.Object) || protecting) && !playerInfo.Object.inVent)
+                if (!playerInfo.Disconnected && playerInfo.PlayerId != from.PlayerId && !playerInfo.IsDead && from.GetRole().CanKill(playerInfo.Object) && !playerInfo.Object.inVent)
                 {
                     PlayerControl @object = playerInfo.Object;
                     if (@object && @object.Collider.enabled)
@@ -186,8 +187,8 @@ namespace PeasAPI.Roles
                     continue;
                 if (playerControl.IsRole(this) && _IsRoleVisible(playerControl, PlayerControl.LocalPlayer))
                 {
-                    playerControl.nameText.color = this.Color;
-                    playerControl.nameText.text = $"{player.GetPlayer().name}\n{Name}";
+                    playerControl.cosmetics.nameText.color = Color;
+                    playerControl.cosmetics.nameText.text = $"{player.GetPlayer().name}\n{Name}";
                 }
             }
 
@@ -215,8 +216,8 @@ namespace PeasAPI.Roles
                     continue;
                 if (playerControl.IsRole(this) && _IsRoleVisible(playerControl, PlayerControl.LocalPlayer))
                 {
-                    playerControl.nameText.color = this.Color;
-                    playerControl.nameText.text = $"{player.GetPlayer().name}\n{Name}";
+                    playerControl.cosmetics.nameText.color = Color;
+                    playerControl.cosmetics.nameText.text = $"{player.GetPlayer().name}\n{Name}";
                 }
             }
 
@@ -289,7 +290,7 @@ namespace PeasAPI.Roles
             Id = RoleManager.GetRoleId();
             RoleBehaviour = RoleManager.ToRoleBehaviour(this);
             if (CreateRoleOption)
-                Option = new CustomRoleOption(this, AdvancedOptionsPrefix, AdvancedOptions.Values.ToArray());
+                Option = new CustomRoleOption(this, AdvancedOptionsPrefix, true, AdvancedOptions.Values.ToArray());
             RoleManager.RegisterRole(this);
         }
     }
