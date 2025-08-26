@@ -4,9 +4,9 @@ using HarmonyLib;
 using PeasAPI.CustomEndReason;
 using PeasAPI.GameModes;
 using PeasAPI.Roles;
-using Reactor;
-using Reactor.Extensions;
-using Reactor.Networking;
+using Reactor.Networking.Attributes;
+using Reactor.Networking.Rpc;
+using Reactor.Utilities.Extensions;
 
 namespace PeasAPI.CustomRpc
 {
@@ -27,7 +27,7 @@ namespace PeasAPI.CustomRpc
 
                 EndReasonManager.Reset();
 
-                if (AmongUsClient.Instance.GameMode != global::GameModes.FreePlay)
+                if (AmongUsClient.Instance.NetworkMode != global::NetworkModes.FreePlay)
                 {
                     var rolesForPlayers = new List<BaseRole>();
 
@@ -41,8 +41,8 @@ namespace PeasAPI.CustomRpc
                     }
 
                     var roles2 = (from role in Roles.RoleManager.Roles
-                        where role.GetCount() > 0 && role.GetChance() > 0 && role.GetChance() < 100
-                        select role).ToList();
+                                  where role.GetCount() > 0 && role.GetChance() > 0 && role.GetChance() < 100
+                                  select role).ToList();
                     foreach (var role in roles2)
                     {
                         for (int i = 0; i < role.GetCount(); i++)
@@ -50,7 +50,7 @@ namespace PeasAPI.CustomRpc
                             rolesForPlayers.Add(role);
                         }
                     }
-                    
+
                     for (int i = 0; i < roles2.Count;)
                     {
                         var role = roles2.Random();
@@ -59,7 +59,7 @@ namespace PeasAPI.CustomRpc
                         temp.Remove(role);
                         roles2 = temp;
                     }
-                    
+
                     rolesForPlayers.Do(AssignRole);
                 }
             }
@@ -86,14 +86,14 @@ namespace PeasAPI.CustomRpc
             {
                 var nonRoleImpostors = Roles.RoleManager.Impostors.Where(id =>
                         id.GetPlayer().Data.Role.IsSimpleRole &&
-                        !RoleManager.IsGhostRole(id.GetPlayerInfo().Role.Role) && id.GetPlayer().GetRole() == null)
+                        !RoleManager.IsGhostRole(id.GetPlayerInfo().Role.Role) && id.GetPlayer().GetCustomRole() == null)
                     .ToArray();
-                
+
                 if (nonRoleImpostors.Length == 0)
                     return;
 
                 if (Roles.RoleManager.HostMod.IsRole.ContainsKey(role) && Roles.RoleManager.HostMod.IsRole[role] &&
-                    PlayerControl.LocalPlayer.GetRole() == null)
+                    PlayerControl.LocalPlayer.GetCustomRole() == null)
                 {
                     PlayerControl.LocalPlayer.RpcSetRole(role);
                     return;
@@ -111,19 +111,19 @@ namespace PeasAPI.CustomRpc
             {
                 var nonRoleCrewmates = Roles.RoleManager.Crewmates.Where(id =>
                         id.GetPlayer().Data.Role.IsSimpleRole &&
-                        !RoleManager.IsGhostRole(id.GetPlayerInfo().Role.Role) && id.GetPlayer().GetRole() == null)
+                        !RoleManager.IsGhostRole(id.GetPlayerInfo().Role.Role) && id.GetPlayer().GetCustomRole() == null)
                     .ToArray();
-                
+
                 if (nonRoleCrewmates.Length == 0)
                     return;
-                
+
                 if (Roles.RoleManager.HostMod.IsRole.ContainsKey(role) && Roles.RoleManager.HostMod.IsRole[role] &&
-                    PlayerControl.LocalPlayer.GetRole() == null)
+                    PlayerControl.LocalPlayer.GetCustomRole() == null)
                 {
                     PlayerControl.LocalPlayer.RpcSetRole(role);
                     return;
                 }
-                
+
                 var chance = HashRandom.Next(101);
                 if (chance < role.GetChance())
                 {

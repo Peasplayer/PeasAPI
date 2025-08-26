@@ -1,7 +1,8 @@
-﻿using BepInEx;
+﻿using System;
+using BepInEx;
 using BepInEx.Configuration;
-using BepInEx.IL2CPP;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using InnerNet;
 using PeasAPI.Components;
@@ -15,15 +16,17 @@ using Random = System.Random;
 namespace PeasAPI
 {
     [HarmonyPatch]
-    [BepInPlugin(Id, "PeasAPI", Version)]
+    [BepInPlugin(Id, "PeasAPI", VersionString)]
     [BepInProcess("Among Us.exe")]
     [BepInDependency(ReactorPlugin.Id)]
     public class PeasAPI : BasePlugin
     {
         public const string Id = "tk.peasplayer.amongus.api";
-        public const string Version = "1.8.3";
+        public const string VersionString = "1.9.2";
 
         public Harmony Harmony { get; } = new Harmony(Id);
+
+        public static Version Version = Version.Parse(VersionString);
 
         public static readonly Random Random = new Random();
 
@@ -47,7 +50,7 @@ namespace PeasAPI
             {
                 return GameData.Instance && ShipStatus.Instance && AmongUsClient.Instance &&
                        (AmongUsClient.Instance.GameState == InnerNetClient.GameStates.Started ||
-                        AmongUsClient.Instance.GameMode == global::GameModes.FreePlay);
+                        AmongUsClient.Instance.NetworkMode == global::NetworkModes.FreePlay);
             }
         }
 
@@ -71,15 +74,16 @@ namespace PeasAPI
                     ConfigFile.Bind("CustomServer", "Port", (ushort)22023).Value);
             }
 
-            UpdateManager.RegisterGitHubUpdateListener("Peasplayer", "PeasAPI");
+            UpdateManager.RegisterGitHubUpdateListener("fangkuaiclub", "PeasAPI-R");
 
             RegisterCustomRoleAttribute.Load();
             RegisterCustomGameModeAttribute.Load();
-            
+
+            new CustomHeaderOption(MultiMenu.Main, "General Settings");
             ShowRolesOfDead =
-                new CustomToggleOption("ShowRolesOfDead", "Show the roles of dead player", false) {IsFromPeasAPI = true};
-            GameModeManager.GameModeOption = new CustomStringOption("gamemode", "GameMode", "None") {IsFromPeasAPI = true};
-            
+                new CustomToggleOption(MultiMenu.Main, "Show the roles of dead player", false);
+            GameModeManager.GameModeOption = new CustomStringOption(MultiMenu.Main, "GameMode", new string[] { "None" });
+
             Harmony.PatchAll();
         }
 

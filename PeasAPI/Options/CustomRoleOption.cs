@@ -1,157 +1,139 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using PeasAPI.Roles;
-using Reactor;
-using Reactor.Extensions;
+using Reactor.Utilities.Extensions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+using UnityEngine.UIElements.UIR;
+using static UnityEngine.UI.Button;
 using Object = UnityEngine.Object;
 
-namespace PeasAPI.Options
+namespace PeasAPI.Options;
+
+public class CustomRoleOption : CustomOption
 {
-    public class CustomRoleOption : CustomOption
+    internal CustomOption[] AdvancedOptions;
+
+    public CustomRoleOption(BaseRole baseRole, string prefix, CustomOption[] advancedOptions, MultiMenu menu = MultiMenu.NULL) : base(num++,
+        menu == MultiMenu.NULL ? GetMultiMenu(baseRole) : menu,
+        Utility.ColorString(baseRole.Color, baseRole.Name), CustomOptionType.Role, baseRole.Chance, baseRole.Count, baseRole: baseRole)
     {
-        public BaseRole Role;
-        
-        public int Count;
-        
-        public int Chance;
-        
-        public CustomOption[] AdvancedOptions;
-        
-        public string AdvancedOptionPrefix;public delegate void OnValueChangedHandler(CustomRoleOptionValueChangedArgs args);
-
-        public event OnValueChangedHandler OnValueChanged;
-
-        public class CustomRoleOptionValueChangedArgs
+        List<CustomOption> removedOptions = new List<CustomOption>();
+        if (advancedOptions != null)
         {
-            public CustomRoleOption Option;
-
-            public int Count;
-            
-            public int OldCount;
-
-            public int Chance;
-            
-            public int OldChance;
-            
-            public CustomRoleOptionValueChangedArgs(CustomRoleOption option, int count, int oldCount, int chance, int oldChance)
+            foreach (var option in advancedOptions)
             {
-                Option = option;
-                Count = count;
-                OldCount = oldCount;
-                Chance = chance;
-                OldChance = oldChance;
-            }
-        }
-
-        public void SetValue(int count, int chance)
-        {
-            var oldCount = Count;
-            var oldChance = Chance;
-
-            Count = count;
-            Chance = chance;
-            
-            ValueChanged(count, oldCount, chance, oldChance);
-        }
-        
-        internal void ValueChanged(int count, int oldCount, int chance, int oldChance)
-        {
-            var args = new CustomRoleOptionValueChangedArgs(this, count, oldCount, chance, oldChance);
-            OnValueChanged?.Invoke(args);
-        }
-
-        internal OptionBehaviour CreateOption(RoleOptionSetting roleOptionPrefab)
-        {
-            if (Option != null)
-            {
-                return Option;
-            }
-            var newSetting = Object.Instantiate(roleOptionPrefab, roleOptionPrefab.transform.parent);
-            newSetting.name = Role.Name;
-            newSetting.Role = Role.RoleBehaviour;
-            newSetting.SetRole(PlayerControl.GameOptions.RoleOptions);
-            
-            if (!PlayerControl.GameOptions.RoleOptions.roleRates.ContainsKey(Role.RoleBehaviour.Role))
-                PlayerControl.GameOptions.RoleOptions.roleRates[Role.RoleBehaviour.Role] =
-                    new RoleOptionsData.RoleRate();
-            var rates = PlayerControl.GameOptions.RoleOptions.roleRates[Role.RoleBehaviour.Role];
-            Count = rates.MaxCount;
-            Chance = rates.Chance;
-            
-            Option = newSetting;
-            return newSetting;
-        }
-        
-        internal AdvancedRoleSettingsButton CreateOptionObjects(GameObject roleTabTemplate)
-        {
-            if (OptionManager.NumberOptionPrefab == null || OptionManager.ToggleOptionPrefab == null ||
-                OptionManager.StringOptionPrefab == null)
-                return null;
-            
-            var tab = Object.Instantiate(roleTabTemplate, roleTabTemplate.transform.parent);
-            tab.name = Role.Name + " Settings";
-
-            if (AdvancedOptions.Length == 0 && Option != null)
-            {
-                Option.transform.FindChild("More Options").gameObject.SetActive(false);
-            }
-            
-            foreach (var option in tab.GetComponentsInChildren<OptionBehaviour>())
-            {
-                option.gameObject.DestroyImmediate();
-            }
-
-            foreach (var advancedOption in AdvancedOptions)
-            {
-                OptionBehaviour optionBehaviour = null;
-                switch (advancedOption)
+                option.IsRoleOption = true;
+                if (option != null && CustomOption.AllOptions.Contains(option))
                 {
-                    case CustomNumberOption option:
-                        optionBehaviour = option.CreateOption(OptionManager.NumberOptionPrefab);
-                        break;
-                    case CustomToggleOption option:
-                        optionBehaviour = option.CreateOption(OptionManager.ToggleOptionPrefab, OptionManager.StringOptionPrefab);
-                        break;
-                    case CustomStringOption option:
-                        optionBehaviour = option.CreateOption(OptionManager.StringOptionPrefab);
-                        break;
+                    removedOptions.Add(option);
+                    CustomOption.AllOptions.Remove(option);
                 }
-
-                optionBehaviour.Title = CustomStringName.Register(advancedOption.Title);
-                optionBehaviour.name = advancedOption.Title;
-
-                var optionTransform = optionBehaviour.transform;
-                optionTransform.parent = tab.transform;
-                optionTransform.localScale = Vector3.one;
-                optionTransform.localPosition =
-                    new Vector3(-1.25f, 0.06f - AdvancedOptions.ToList().IndexOf(advancedOption) * 0.56f, 0f);
             }
-            
-            var roleName = tab.transform.FindChild("Role Name");
-            roleName.GetComponent<TextTranslatorTMP>().Destroy();
-            roleName.GetComponent<TextMeshPro>().text = Role.Name;
-            
-            var advancedOptions = new AdvancedRoleSettingsButton
-            {
-                Tab = tab,
-                Type = Role.RoleBehaviour.Role
-            };
-            
-            return advancedOptions;
         }
 
-        public CustomRoleOption(BaseRole role, string advancedOptionPrefix, params CustomOption[] advancedOptions) : base(role.Name)
+        foreach (var option in removedOptions)
         {
-            Role = role;
-            AdvancedOptions = advancedOptions;
-            AdvancedOptions.Do(option => option.AdvancedRoleOption = true );
-            AdvancedOptionPrefix = advancedOptionPrefix;
-            HudFormat = "{0}: {1} with {2}% Chance";
-            
-            OptionManager.CustomRoleOptions.Add(this);
+            CustomOption.AllOptions.Add(option);
         }
+
+        AdvancedOptions = advancedOptions;
+        if (advancedOptions != null)
+        {
+            foreach (var option in advancedOptions.Where(o => o != null))
+            {
+                option.Name = $"{prefix}{option.Name}";
+            }
+        }
+    }
+
+    public static Func<object, string> PercentFormat { get; } = value => $"{value:0}%";
+
+    private static MultiMenu GetMultiMenu(BaseRole baseRole)
+    {
+        switch (baseRole.Team)
+        {
+            case Team.Role:
+                return MultiMenu.Neutral;
+            case Team.Alone:
+                return MultiMenu.Neutral;
+            case Team.Crewmate:
+                return MultiMenu.Crewmate;
+            case Team.Impostor:
+                return MultiMenu.Impostor;
+            default:
+                return MultiMenu.Main;
+        }
+    }
+
+    public int ChanceValue => (int)ValueObject;
+    public int CountValue => (int)ValueObject2;
+
+    public void IncreaseChance()
+    {
+        int newChance;
+        if (ChanceValue + 10 > 100 + 0.001f)
+            newChance = 0;
+        else
+            newChance = ChanceValue + 10;
+
+        Set(newChance, CountValue);
+    }
+
+    public void DecreaseChance()
+    {
+        int newChance;
+        if (ChanceValue - 10 < 0 - 0.001f)
+            newChance = 100;
+        else
+            newChance = ChanceValue - 10;
+
+        Set(newChance, CountValue);
+    }
+
+    public void IncreaseCount()
+    {
+        int newCount;
+        if (CountValue + 1 > 15 + 0.001f)
+            newCount = 0;
+        else
+            newCount = CountValue + 1;
+
+        Set(ChanceValue, newCount);
+    }
+
+    public void DecreaseCount()
+    {
+        int newCount;
+        if (CountValue - 1 < 0 - 0.001f)
+            newCount = 15;
+        else
+            newCount = CountValue - 1;
+
+        Set(ChanceValue, newCount);
+    }
+
+    public int GetChance()
+    {
+        return ChanceValue;
+    }
+
+    public int GetCount()
+    {
+        return CountValue;
+    }
+
+    public override void OptionCreated()
+    {
+        base.OptionCreated();
+        var roleOption = Setting.Cast<RoleOptionSetting>();
+        roleOption.roleChance = BaseRole.Chance = (int)ValueObject;
+        roleOption.roleMaxCount = (int)ValueObject2;
+        roleOption.chanceText.text = ToString();
+        roleOption.countText.text = ToString2();
+        roleOption.transform.GetChild(0).GetComponent<TextMeshPro>().alignment = TextAlignmentOptions.Left;
     }
 }
